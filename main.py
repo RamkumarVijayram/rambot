@@ -26,19 +26,6 @@ from datetime import datetime
 from typing import Annotated, Sequence, TypedDict, Literal
 from urllib.parse import urlparse
 
-# ── Load .env BEFORE any LLM init ─────────────────────────────────────────────
-from dotenv import load_dotenv
-
-_ENV_CANDIDATES = [
-    "DENTSU_AZURE.env",
-    ".env",
-    "Notebboks/DENTSU_AZURE.env",
-    "../DENTSU_AZURE.env",
-]
-for _env in _ENV_CANDIDATES:
-    if Path(_env).exists():
-        load_dotenv(_env, override=True)
-        break
 
 # ── Streamlit (page_config MUST be first st call) ─────────────────────────────
 import streamlit as st
@@ -111,30 +98,34 @@ class _AgentState(TypedDict):
 
 
 @st.cache_resource(show_spinner="🚀 Initialising Smart Dentsu Buddy…")
-def _init_system() -> dict:
+def _init_system(
+    api_key: str,
+    chat_endpoint_raw: str,
+    model_name: str,
+    api_version: str,
+    emb_endpoint_raw: str,
+    emb_model: str,
+    emb_api_version: str,
+    tavily_key: str,
+) -> dict:
     """
     Build every component exactly once and return them as a plain dict so that
     Streamlit can cache the whole bundle without serialisation issues.
+    Credentials are passed explicitly (no .env file needed).
     """
-
-    # ── Credentials ───────────────────────────────────────────────────────────
-    api_key             = os.environ.get("AZURE_OPENAI_API_KEY", "")
-    chat_endpoint_raw   = os.environ.get("MODEL_ENDPOINT", "")
-    model_name          = os.environ.get("CHAT_MODEL_NAME", "gpt-4o").strip('"')
-    api_version         = os.environ.get("api_version", "2024-12-01-preview").strip('"')
-    emb_endpoint_raw    = os.environ.get("MODEL_ENDPOINT_EMBEDDING", "")
-    emb_model           = os.environ.get("EMBEDDING_MODEL_NAME", "text-embedding-ada-002").strip('"')
-    emb_api_version     = os.environ.get("api_version_embedding", "2023-05-15").strip('"')
-    tavily_key          = os.environ.get("TAVILY_API_KEY", "")
 
     if not api_key:
         raise EnvironmentError(
-            "AZURE_OPENAI_API_KEY not found. "
-            "Please create a DENTSU_AZURE.env file with your credentials."
+            "Azure OpenAI API Key is required. Please enter your credentials in the sidebar."
         )
 
     chat_endpoint = _extract_base_url(chat_endpoint_raw) or chat_endpoint_raw
     emb_endpoint  = _extract_base_url(emb_endpoint_raw)  or emb_endpoint_raw
+
+    model_name      = model_name.strip('"')
+    api_version     = api_version.strip('"')
+    emb_model       = emb_model.strip('"')
+    emb_api_version = emb_api_version.strip('"')
 
     os.environ["ANONYMIZED_TELEMETRY"] = "False"
     if tavily_key:
@@ -655,12 +646,24 @@ def main():
 
     # ── Try to initialise system ───────────────────────────────────────────────
     system = None
-    try:
-        system = _init_system()
-    except EnvironmentError as err:
-        st.session_state.init_error = str(err)
-    except Exception as err:
-        st.session_state.init_error = str(err)
+    creds = st.session_state.get("credentials")
+    if creds and creds.get("api_key"):
+        try:
+            system = _init_system(
+                api_key=creds["api_key"],
+                chat_endpoint_raw=creds["chat_endpoint"],
+                model_name=creds["model_name"],
+                api_version=creds["api_version"],
+                emb_endpoint_raw=creds["emb_endpoint"],
+                emb_model=creds["emb_model"],
+                emb_api_version=creds["emb_api_version"],
+                tavily_key=creds.get("tavily_key", ""),
+            )
+            st.session_state.init_error = None
+        except EnvironmentError as err:
+            st.session_state.init_error = str(err)
+        except Exception as err:
+            st.session_state.init_error = str(err)
 
     # ── SIDEBAR ───────────────────────────────────────────────────────────────
     with st.sidebar:
@@ -674,13 +677,45 @@ def main():
             unsafe_allow_html=True,
         )
 
+        # ── Credentials Form ───────────────────────────────────────────────────
+        with st.expander("🔑 Azure Credentials", expanded=not bool(st.session_state.get("credentials"))):
+            with st.form("credentials_form", border=False):
+                st.caption("Enter your Azure OpenAI & Tavily credentials.")
+                f_api_key        = st.text_input("Azure OpenAI API Key *",        type="password", value=st.session_state.get("credentials", {}).get("api_key", ""))
+                f_chat_ep        = st.text_input("Chat Model Endpoint *",          value=st.session_state.get("credentials", {}).get("chat_endpoint", ""),  placeholder="https://<resource>.openai.azure.com/openai/deployments/<model>/...")
+                f_model_name     = st.text_input("Chat Deployment Name",           value=st.session_state.get("credentials", {}).get("model_name", "gpt-4o"))
+                f_api_ver        = st.text_input("Chat API Version",               value=st.session_state.get("credentials", {}).get("api_version", "2024-12-01-preview"))
+                f_emb_ep         = st.text_input("Embedding Model Endpoint",       value=st.session_state.get("credentials", {}).get("emb_endpoint", ""),   placeholder="https://<resource>.openai.azure.com/")
+                f_emb_model      = st.text_input("Embedding Deployment Name",      value=st.session_state.get("credentials", {}).get("emb_model", "text-embedding-ada-002"))
+                f_emb_api_ver    = st.text_input("Embedding API Version",          value=st.session_state.get("credentials", {}).get("emb_api_version", "2023-05-15"))
+                f_tavily         = st.text_input("Tavily API Key (optional)",      type="password", value=st.session_state.get("credentials", {}).get("tavily_key", ""))
+                submitted = st.form_submit_button("💾 Save & Connect", use_container_width=True, type="primary")
+                if submitted:
+                    if not f_api_key.strip():
+                        st.error("Azure OpenAI API Key is required.")
+                    else:
+                        st.session_state.credentials = {
+                            "api_key":       f_api_key.strip(),
+                            "chat_endpoint": f_chat_ep.strip(),
+                            "model_name":    f_model_name.strip() or "gpt-4o",
+                            "api_version":   f_api_ver.strip() or "2024-12-01-preview",
+                            "emb_endpoint":  f_emb_ep.strip(),
+                            "emb_model":     f_emb_model.strip() or "text-embedding-ada-002",
+                            "emb_api_version": f_emb_api_ver.strip() or "2023-05-15",
+                            "tavily_key":    f_tavily.strip(),
+                        }
+                        st.session_state.init_error = None
+                        st.rerun()
+
         # ── System status ──────────────────────────────────────────────────────
         if system:
             st.success(f"✅ Agent ready · {system['tools_count']} tool(s) loaded")
-        else:
-            st.error("❌ Agent not ready — check credentials below")
+        elif st.session_state.get("credentials"):
+            st.error("❌ Agent not ready — check credentials")
             if st.session_state.init_error:
                 st.code(st.session_state.init_error, language="text")
+        else:
+            st.info("ℹ️ Enter credentials above to start.")
 
         st.divider()
 
@@ -782,9 +817,15 @@ def main():
         unsafe_allow_html=True,
     )
 
+    if not st.session_state.get("credentials"):
+        st.info(
+            "👈 **Enter your Azure OpenAI credentials in the sidebar** to get started.",
+        )
+        st.stop()
+
     if st.session_state.init_error and not system:
         st.warning(
-            "⚠️ The agent could not start. Please verify your `.env` credentials and restart.",
+            "⚠️ The agent could not start. Please verify your credentials in the sidebar.",
             icon="⚠️",
         )
         st.stop()

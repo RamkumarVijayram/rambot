@@ -62,7 +62,6 @@ DAY-7/
 ├── main.py                          # Streamlit application
 ├── requirements.txt                 # Python dependencies
 ├── README.md                        # This file
-├── DENTSU_AZURE.env                 # Your credentials (do NOT commit)
 │
 └── Notebboks/
     ├── Smart_Dentsu_Buddy.ipynb     # Original notebook
@@ -110,27 +109,22 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 4. Configure Environment Variables
+### 4. Enter Credentials in the App
 
-Create a `DENTSU_AZURE.env` file (or `.env`) in the **project root** (`DAY-7/`):
+No `.env` file is needed. When you open the app, expand the **🔑 Azure Credentials** section in the sidebar and fill in:
 
-```env
-# Azure OpenAI — Chat Model
-MODEL_ENDPOINT=https://<your-resource>.cognitiveservices.azure.com/openai/deployments/gpt-4o/chat/completions?api-version=2025-01-01-preview
-CHAT_MODEL_NAME=gpt-4o
-AZURE_OPENAI_API_KEY=<your-api-key>
-api_version=2024-12-01-preview
+| Field | Description | Example |
+|---|---|---|
+| **Azure OpenAI API Key** \* | Your Azure OpenAI secret key | `42UB1IZ3an...` |
+| **Chat Model Endpoint** \* | Full deployment endpoint URL | `https://<res>.cognitiveservices.azure.com/openai/deployments/gpt-4o/...` |
+| **Chat Deployment Name** | Azure deployment name | `gpt-4o` |
+| **Chat API Version** | API version | `2024-12-01-preview` |
+| **Embedding Model Endpoint** | Embeddings endpoint URL | `https://<res>.cognitiveservices.azure.com/` |
+| **Embedding Deployment Name** | Embedding deployment name | `text-embedding-ada-002` |
+| **Embedding API Version** | API version | `2023-05-15` |
+| **Tavily API Key** | Optional — enables live web search | `tvly-xxxx` |
 
-# Azure OpenAI — Embeddings
-EMBEDDING_MODEL_NAME=text-embedding-ada-002
-MODEL_ENDPOINT_EMBEDDING=https://<your-resource>.cognitiveservices.azure.com/openai/deployments/text-embedding-ada-002/embeddings?api-version=2023-05-15
-api_version_embedding=2023-05-15
-
-# Tavily Web Search
-TAVILY_API_KEY=tvly-<your-key>
-```
-
-> **Security:** Never commit your `.env` file. Add it to `.gitignore`.
+Click **💾 Save & Connect**. Credentials are stored in Streamlit session state (never written to disk).
 
 ### 5. Add Data Files
 
@@ -204,18 +198,22 @@ Subsequent runs load the cached stores instantly.
 
 ---
 
-## Environment Variables Reference
+## Credentials Reference
 
-| Variable | Description | Example |
-|---|---|---|
-| `MODEL_ENDPOINT` | Full Azure OpenAI chat endpoint URL | `https://xxx.cognitiveservices.azure.com/openai/...` |
-| `CHAT_MODEL_NAME` | Azure deployment name for GPT-4o | `gpt-4o` |
-| `AZURE_OPENAI_API_KEY` | Azure OpenAI API key | `42UB1IZ3an...` |
-| `api_version` | API version for chat model | `2024-12-01-preview` |
-| `EMBEDDING_MODEL_NAME` | Azure deployment name for embeddings | `text-embedding-ada-002` |
-| `MODEL_ENDPOINT_EMBEDDING` | Full Azure OpenAI embeddings endpoint URL | `https://xxx.cognitiveservices.azure.com/openai/...` |
-| `api_version_embedding` | API version for embeddings | `2023-05-15` |
-| `TAVILY_API_KEY` | Tavily Search API key | `tvly-xxxx` |
+All credentials are entered directly in the **sidebar → 🔑 Azure Credentials** form. No `.env` file is required.
+
+| Sidebar Field | Description |
+|---|---|
+| Azure OpenAI API Key | Your Azure OpenAI secret key |
+| Chat Model Endpoint | Full Azure chat deployment endpoint URL |
+| Chat Deployment Name | Azure deployment name (e.g. `gpt-4o`) |
+| Chat API Version | API version (e.g. `2024-12-01-preview`) |
+| Embedding Model Endpoint | Base Azure endpoint for embeddings |
+| Embedding Deployment Name | Embedding deployment name |
+| Embedding API Version | Embedding API version |
+| Tavily API Key | Optional — for live web search |
+
+> Credentials are held in Streamlit session state only and are **never written to disk**.
 
 ---
 
@@ -224,10 +222,10 @@ Subsequent runs load the cached stores instantly.
 | Issue | Solution |
 |---|---|
 | `ModuleNotFoundError` | Run `pip install -r requirements.txt` in your venv |
-| `AuthenticationError` | Check `AZURE_OPENAI_API_KEY` in your `.env` file |
+| `AuthenticationError` | Re-enter your API key in the sidebar credentials form |
 | `campaigns_db.json not found` | Place the file in the project root or `Notebboks/` folder |
 | Vector store errors | Delete the `*_vectorstore/` directories and restart the app |
-| `TavilySearchResults` error | Verify `TAVILY_API_KEY` is set correctly |
+| `TavilySearchResults` error | Verify Tavily API Key is entered correctly in the sidebar |
 | Slow first startup | Normal — vector stores are being created on first run |
 
 ---
